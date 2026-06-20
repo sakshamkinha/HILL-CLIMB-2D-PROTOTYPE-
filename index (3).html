@@ -1,0 +1,1784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Hill Climb Rider</title>
+<style>
+  /* ===================== GLOBAL RESET & BASE ===================== */
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #1a1a2e;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    touch-action: none;
+    user-select: none;
+  }
+
+  #gameContainer {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  canvas {
+    display: block;
+    background: linear-gradient(#87CEEB, #B0E0E6);
+    touch-action: none;
+  }
+
+  /* ===================== HUD (in-game UI) ===================== */
+  #hud {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 1px 1px 3px rgba(0,0,0,0.6);
+  }
+
+  .hud-left, .hud-right {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .hud-panel {
+    background: rgba(0,0,0,0.35);
+    border-radius: 10px;
+    padding: 6px 12px;
+    backdrop-filter: blur(2px);
+    min-width: 140px;
+  }
+
+  .fuel-bar-bg {
+    width: 130px;
+    height: 14px;
+    background: rgba(255,255,255,0.25);
+    border-radius: 7px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.4);
+    margin-top: 3px;
+  }
+  .fuel-bar-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #ffb703, #fb8500);
+    border-radius: 7px;
+    transition: width 0.15s linear, background 0.3s;
+  }
+  .fuel-bar-fill.low { background: linear-gradient(90deg, #ff4d4d, #d90429); }
+
+  #coinCount, #distanceVal, #speedVal { font-size: 15px; }
+  #coinCount::before { content: "🪙 "; }
+
+  /* top-right pause/sound buttons */
+  .icon-btn {
+    pointer-events: all;
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.4);
+    border: 2px solid rgba(255,255,255,0.5);
+    color: #fff;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .icon-btn:active { transform: scale(0.92); }
+  .top-btns { display: flex; gap: 8px; pointer-events: all; }
+
+  /* ===================== OVERLAY SCREENS ===================== */
+  .overlay {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: linear-gradient(160deg, rgba(20,20,40,0.92), rgba(40,20,60,0.92));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    text-align: center;
+    color: #fff;
+    padding: 20px;
+  }
+  .hidden { display: none !important; }
+
+  .game-title {
+    font-size: clamp(32px, 8vw, 64px);
+    font-weight: 900;
+    background: linear-gradient(90deg, #ffb703, #fb8500, #ff4d4d);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: none;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+  .game-subtitle {
+    font-size: clamp(13px, 3vw, 16px);
+    opacity: 0.85;
+    margin-bottom: 28px;
+  }
+
+  .menu-btn {
+    background: linear-gradient(180deg, #4cc9f0, #4361ee);
+    border: none;
+    color: #fff;
+    font-size: 18px;
+    font-weight: bold;
+    padding: 14px 38px;
+    margin: 8px;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #2b3a9e, 0 8px 14px rgba(0,0,0,0.4);
+    transition: transform 0.08s;
+  }
+  .menu-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #2b3a9e; }
+  .menu-btn.secondary { background: linear-gradient(180deg, #ffd166, #f4a300); box-shadow: 0 5px 0 #a86c00, 0 8px 14px rgba(0,0,0,0.4); }
+  .menu-btn.secondary:active { box-shadow: 0 1px 0 #a86c00; }
+
+  .instructions {
+    margin-top: 22px;
+    font-size: 13px;
+    opacity: 0.8;
+    line-height: 1.6;
+    max-width: 420px;
+  }
+  .instructions b { color: #ffd166; }
+
+  .score-board {
+    background: rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 18px 30px;
+    margin: 14px 0 22px;
+    min-width: 240px;
+  }
+  .score-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 17px;
+    padding: 5px 0;
+  }
+  .score-row span:first-child { opacity: 0.75; }
+  .score-row b { color: #ffd166; }
+  .new-high {
+    color: #06d6a0;
+    font-weight: bold;
+    font-size: 14px;
+    margin-top: 4px;
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+  /* ===================== TOUCH CONTROLS (mobile) ===================== */
+  #touchControls {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 18px 22px;
+    z-index: 20;
+    pointer-events: none;
+  }
+  .touch-btn {
+    pointer-events: all;
+    width: 84px; height: 84px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.18);
+    border: 3px solid rgba(255,255,255,0.5);
+    color: #fff;
+    font-size: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(2px);
+  }
+  .touch-btn:active, .touch-btn.pressed { background: rgba(255,255,255,0.4); transform: scale(0.95); }
+
+  @media (min-width: 900px) {
+    #touchControls { display: none; }
+  }
+
+  /* tilt hint for landscape suggestion on small portrait screens */
+  #rotateHint {
+    position: absolute; inset: 0;
+    background: #111;
+    color: #fff;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    z-index: 999;
+    text-align: center;
+    padding: 30px;
+  }
+  @media (max-width: 700px) and (orientation: portrait) {
+    #rotateHint.active { display: flex; }
+  }
+</style>
+</head>
+<body>
+<div id="gameContainer">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- ===================== HUD ===================== -->
+  <div id="hud">
+    <div class="hud-left">
+      <div class="hud-panel">
+        ⛽ Fuel
+        <div class="fuel-bar-bg"><div class="fuel-bar-fill" id="fuelBar"></div></div>
+      </div>
+      <div class="hud-panel" id="coinCount">0</div>
+    </div>
+    <div class="hud-right">
+      <div class="top-btns">
+        <button class="icon-btn" id="muteBtn">🔊</button>
+        <button class="icon-btn" id="pauseBtn">⏸</button>
+      </div>
+      <div class="hud-panel" id="distancePanel">📍 <span id="distanceVal">0</span> m</div>
+      <div class="hud-panel" id="speedPanel">🚗 <span id="speedVal">0</span> km/h</div>
+    </div>
+  </div>
+
+  <!-- ===================== START SCREEN ===================== -->
+  <div class="overlay" id="startScreen">
+    <div class="game-title">HILL CLIMB RIDER</div>
+    <div class="game-subtitle">Conquer the endless hills. Don't run out of fuel. Don't flip your ride.</div>
+    <button class="menu-btn" id="startBtn">▶ START GAME</button>
+    <div class="instructions">
+      <b>Right Arrow / Tap Right</b> — Accelerate &nbsp;|&nbsp; <b>Left Arrow / Tap Left</b> — Brake / Reverse<br>
+      Keep your balance on the hills, grab fuel cans before you run dry, and collect coins along the way.<br>
+      Crash if your head hits the ground or you flip over hard!
+    </div>
+  </div>
+
+  <!-- ===================== PAUSE SCREEN ===================== -->
+  <div class="overlay hidden" id="pauseScreen">
+    <div class="game-title" style="font-size:42px;">PAUSED</div>
+    <button class="menu-btn" id="resumeBtn">▶ RESUME</button>
+    <button class="menu-btn secondary" id="restartFromPauseBtn">⟲ RESTART</button>
+  </div>
+
+  <!-- ===================== GAME OVER SCREEN ===================== -->
+  <div class="overlay hidden" id="gameOverScreen">
+    <div class="game-title" style="font-size:46px; background:linear-gradient(90deg,#ff4d4d,#ff8c42); -webkit-background-clip:text; background-clip:text;">GAME OVER</div>
+    <div class="score-board">
+      <div class="score-row"><span>Distance</span><b id="finalDistance">0 m</b></div>
+      <div class="score-row"><span>Coins Collected</span><b id="finalCoins">0</b></div>
+      <div class="score-row"><span>Score</span><b id="finalScore">0</b></div>
+      <div class="score-row"><span>Best Score</span><b id="finalHigh">0</b></div>
+      <div class="new-high hidden" id="newHighTag">🏆 NEW HIGH SCORE!</div>
+    </div>
+    <button class="menu-btn" id="restartBtn">⟲ PLAY AGAIN</button>
+  </div>
+
+  <!-- ===================== TOUCH CONTROLS ===================== -->
+  <div id="touchControls">
+    <div class="touch-btn" id="touchLeft">◀</div>
+    <div class="touch-btn" id="touchRight">▶</div>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   HILL CLIMB RIDER — single-file 2D physics driving game
+   Pure HTML / CSS / JavaScript, Canvas 2D rendering, no libraries.
+   ================================================================
+   CODE MAP:
+     1. Utility helpers (math, RNG)
+     2. AudioEngine        - procedural WebAudio sound effects
+     3. Terrain             - procedural endless hill generator
+     4. Wheel                - single rotating wheel w/ suspension
+     5. Vehicle              - car body, physics, suspension, crash logic
+     6. Coin / FuelCan        - collectible entities
+     7. Camera                 - follows vehicle, world->screen transform
+     8. Background (Decor)     - sky, mountains, trees, bridges
+     9. Game                    - main loop, state machine, input, UI
+   ================================================================ */
+
+/* ---------------------------------------------------------------
+   1. UTILITY HELPERS
+   --------------------------------------------------------------- */
+const Utils = {
+  clamp(v, min, max) { return Math.max(min, Math.min(max, v)); },
+  lerp(a, b, t) { return a + (b - a) * t; },
+  rand(min, max) { return Math.random() * (max - min) + min; },
+  randInt(min, max) { return Math.floor(Utils.rand(min, max + 1)); },
+  dist(x1, y1, x2, y2) { return Math.hypot(x2 - x1, y2 - y1); },
+  fract(x) { return x - Math.floor(x); }
+};
+
+/* Simple 1D smooth noise (value noise with cosine interpolation).
+   Used to generate organic-looking, non-repeating terrain. */
+class SmoothNoise {
+  constructor(seed = 1337) {
+    this.seed = seed;
+    this.cache = new Map();
+  }
+  hashPoint(i) {
+    if (this.cache.has(i)) return this.cache.get(i);
+    const x = Math.sin(i * 12.9898 + this.seed * 78.233) * 43758.5453;
+    const v = (x - Math.floor(x)) * 2 - 1;
+    this.cache.set(i, v);
+    return v;
+  }
+  noise(x) {
+    const i0 = Math.floor(x);
+    const i1 = i0 + 1;
+    const t = x - i0;
+    const smooth = t * t * (3 - 2 * t); // smoothstep
+    const v0 = this.hashPoint(i0);
+    const v1 = this.hashPoint(i1);
+    return Utils.lerp(v0, v1, smooth);
+  }
+}
+
+/* ---------------------------------------------------------------
+   2. AUDIO ENGINE — procedurally generated sound effects via
+      WebAudio API (no external sound files needed).
+   --------------------------------------------------------------- */
+class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.engineNodes = null;
+    this.engineRunning = false;
+  }
+
+  ensureContext() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+
+  setMuted(m) {
+    this.muted = m;
+    if (this.engineNodes && this.engineNodes.gain) {
+      this.engineNodes.gain.gain.value = m ? 0 : this.engineNodes.targetGain;
+    }
+  }
+
+  startEngine() {
+    if (this.engineRunning) return;
+    this.ensureContext();
+    const ctx = this.ctx;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 60;
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'square';
+    osc2.frequency.value = 30;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 400;
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+
+    osc.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start();
+    osc2.start();
+
+    this.engineNodes = { osc, osc2, filter, gain, targetGain: 0.05 };
+    this.engineRunning = true;
+  }
+
+  updateEngine(throttle, speedRatio) {
+    if (!this.engineRunning || !this.ctx) return;
+    const { osc, osc2, filter, gain } = this.engineNodes;
+    const baseFreq = 55 + speedRatio * 180 + throttle * 60;
+    osc.frequency.setTargetAtTime(baseFreq, this.ctx.currentTime, 0.05);
+    osc2.frequency.setTargetAtTime(baseFreq * 0.5, this.ctx.currentTime, 0.05);
+    filter.frequency.setTargetAtTime(300 + speedRatio * 1200, this.ctx.currentTime, 0.05);
+    const target = this.muted ? 0 : (0.035 + throttle * 0.05 + speedRatio * 0.02);
+    this.engineNodes.targetGain = target;
+    gain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
+  }
+
+  stopEngine() {
+    if (!this.engineRunning) return;
+    try {
+      this.engineNodes.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+      const nodes = this.engineNodes;
+      setTimeout(() => { try { nodes.osc.stop(); nodes.osc2.stop(); } catch (e) {} }, 300);
+    } catch (e) {}
+    this.engineRunning = false;
+  }
+
+  playCoin() {
+    if (this.muted) return;
+    this.ensureContext();
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    [880, 1320].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.value = 0.0001;
+      gain.gain.setValueAtTime(0.0001, now + i * 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.06 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.06 + 0.25);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now + i * 0.06);
+      osc.stop(now + i * 0.06 + 0.3);
+    });
+  }
+
+  playFuel() {
+    if (this.muted) return;
+    this.ensureContext();
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(660, now + 0.35);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.2, now + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.45);
+  }
+
+  playCrash() {
+    if (this.muted) return;
+    this.ensureContext();
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const bufferSize = ctx.sampleRate * 0.5;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1200;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.5, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+    noise.connect(filter).connect(gain).connect(ctx.destination);
+    noise.start(now);
+
+    const osc = ctx.createOscillator();
+    const oGain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(120, now);
+    osc.frequency.exponentialRampToValueAtTime(40, now + 0.3);
+    oGain.gain.setValueAtTime(0.4, now);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    osc.connect(oGain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  }
+
+  playClick() {
+    if (this.muted) return;
+    this.ensureContext();
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 500;
+    gain.gain.setValueAtTime(0.15, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+}
+
+/* ---------------------------------------------------------------
+   3. TERRAIN — procedurally generated endless hills using layered
+      smooth noise. Terrain is sampled at fixed x-steps and stored
+      as a point array; ground height anywhere is interpolated.
+      Occasional flat "bridge" segments span gaps between hills.
+   --------------------------------------------------------------- */
+class Terrain {
+  constructor(seed) {
+    this.noise = new SmoothNoise(seed);
+    this.noise2 = new SmoothNoise(seed + 999); // secondary octave
+    this.step = 18;             // horizontal spacing between ground points (world px)
+    this.points = [];           // {x, y}
+    this.generatedUntil = 0;    // furthest world-x generated so far
+    this.baseline = 480;        // average ground height (world y)
+    this.bridges = [];          // {startX, endX, y} flat bridge spans
+    this.nextBridgeAt = Utils.rand(2500, 4000);
+
+    // pre-generate an initial stretch so the world isn't empty at start
+    this.generateUpTo(3000);
+  }
+
+  /* Height function before bridge flattening is applied */
+  rawHeightAt(x) {
+    const scale1 = 0.0022;  // big rolling hills
+    const scale2 = 0.008;   // smaller bumps on top
+    const n1 = this.noise.noise(x * scale1) * 160;
+    const n2 = this.noise2.noise(x * scale2) * 35;
+    return this.baseline - (n1 + n2);
+  }
+
+  /* Extend terrain generation up to a given world x-coordinate */
+  generateUpTo(targetX) {
+    if (targetX <= this.generatedUntil) return;
+    let x = this.generatedUntil;
+
+    while (x <= targetX) {
+      // decide whether to start a new bridge here (only one bridge "in flight" at a time)
+      const lastBridge = this.bridges[this.bridges.length - 1];
+      const pastLastBridge = !lastBridge || x > lastBridge.endX + 50;
+      if (x > this.nextBridgeAt && pastLastBridge) {
+        const bridgeLen = Utils.rand(220, 380);
+        const y = this.rawHeightAt(x) - Utils.rand(40, 90); // bridge sits slightly elevated over a dip
+        this.bridges.push({ startX: x, endX: x + bridgeLen, y });
+        this.nextBridgeAt = x + bridgeLen + Utils.rand(2600, 4200);
+      }
+      x += this.step;
+    }
+
+    // now build point list with bridge flattening applied
+    let cx = this.generatedUntil;
+    while (cx <= targetX) {
+      let y = this.rawHeightAt(cx);
+      const bridge = this.bridges.find(b => cx >= b.startX && cx <= b.endX);
+      if (bridge) {
+        // smooth blend into flat bridge height near edges
+        const edgeBlend = 40;
+        if (cx < bridge.startX + edgeBlend) {
+          const t = (cx - bridge.startX) / edgeBlend;
+          y = Utils.lerp(this.rawHeightAt(cx), bridge.y, Utils.clamp(t, 0, 1));
+        } else if (cx > bridge.endX - edgeBlend) {
+          const t = (bridge.endX - cx) / edgeBlend;
+          y = Utils.lerp(this.rawHeightAt(cx), bridge.y, Utils.clamp(t, 0, 1));
+        } else {
+          y = bridge.y;
+        }
+      }
+      this.points.push({ x: cx, y });
+      cx += this.step;
+    }
+
+    this.generatedUntil = targetX;
+
+    // drop very old points far behind the camera to keep memory bounded
+    while (this.points.length > 0 && this.points[0].x < targetX - 20000) {
+      this.points.shift();
+    }
+    this.bridges = this.bridges.filter(b => b.endX > targetX - 20000);
+  }
+
+  /* Get interpolated ground height (world y) at any world x */
+  heightAt(x) {
+    this.generateUpTo(x + 1500); // stay ahead of the player
+    const idx = (x - this.points[0].x) / this.step;
+    const i0 = Math.floor(idx);
+    const i1 = i0 + 1;
+    if (i0 < 0) return this.points[0].y;
+    if (i1 >= this.points.length) return this.points[this.points.length - 1].y;
+    const t = idx - i0;
+    return Utils.lerp(this.points[i0].y, this.points[i1].y, t);
+  }
+
+  /* Ground surface normal angle (radians) at world x, via slope */
+  angleAt(x) {
+    const h1 = this.heightAt(x - 4);
+    const h2 = this.heightAt(x + 4);
+    return Math.atan2(h2 - h1, 8);
+  }
+
+  /* Is this x inside a bridge span? (used to render pillars/planks) */
+  isBridgeAt(x) {
+    return this.bridges.find(b => x >= b.startX - 10 && x <= b.endX + 10);
+  }
+}
+
+/* ---------------------------------------------------------------
+   4. WHEEL — a single rotating wheel with simple spring suspension
+      relative to the vehicle chassis. Each wheel independently
+      tracks ground height to give the car its tilt/bounce feel.
+   --------------------------------------------------------------- */
+class Wheel {
+  constructor(localX, radius) {
+    this.localX = localX;     // offset from chassis center (unrotated)
+    this.radius = radius;
+    this.angle = 0;           // visual spin angle
+    this.suspension = 0;      // current compression offset (0 = rest)
+    this.suspensionVel = 0;
+    this.restLength = 26;     // suspension rest length (px)
+    this.maxCompress = 18;
+    this.worldX = 0;
+    this.worldY = 0;
+    this.grounded = false;
+  }
+
+  // spring physics update for suspension compression
+  updateSuspension(targetCompress, dt) {
+    const stiffness = 420;
+    const damping = 18;
+    const force = (targetCompress - this.suspension) * stiffness - this.suspensionVel * damping;
+    this.suspensionVel += force * dt;
+    this.suspension += this.suspensionVel * dt;
+    this.suspension = Utils.clamp(this.suspension, -8, this.maxCompress);
+  }
+
+  spin(deltaAngle) {
+    this.angle += deltaAngle;
+  }
+}
+
+/* ---------------------------------------------------------------
+   5. VEHICLE — chassis physics: gravity, engine torque, braking,
+      ground-following suspension per wheel, rotation derived from
+      wheel contact, and crash/flip detection.
+   --------------------------------------------------------------- */
+class Vehicle {
+  constructor(terrain) {
+    this.terrain = terrain;
+
+    // chassis state (world coordinates, meters-ish scaled to px)
+    this.x = 300;
+    this.y = 0;
+    this.angle = 0;            // chassis rotation, radians
+    this.angularVel = 0;
+    this.vx = 0;
+    this.vy = 0;
+
+    this.width = 86;
+    this.height = 30;
+
+    // two wheels: rear & front, relative to chassis center
+    this.wheelBase = 34;
+    this.wheels = [
+      new Wheel(-this.wheelBase, 17),  // rear
+      new Wheel(this.wheelBase, 17)    // front
+    ];
+
+    this.gravity = 1400;        // px/s^2
+    this.enginePower = 2600;    // forward acceleration force
+    this.brakePower = 2200;     // reverse/brake force
+    this.maxSpeed = 620;        // px/s soft cap
+    this.airDrag = 0.995;
+    this.rollResistance = 0.992;
+
+    this.throttle = 0;          // -1..1 (negative = reverse/brake)
+    this.fuelEmpty = false;
+
+    this.crashed = false;
+    this.crashReason = '';
+    this.airborneTime = 0;      // time since both wheels left ground
+    this.flipAngleAccum = 0;    // tracks rotation for flip detection
+
+    // initialize position on terrain
+    this.y = this.terrain.heightAt(this.x) - 60;
+    this.driverHeadOffset = { x: -6, y: -38 }; // local head position relative to chassis
+  }
+
+  setThrottle(t) { this.throttle = Utils.clamp(t, -1, 1); }
+
+  get speed() { return Math.hypot(this.vx, this.vy); }
+  get speedKmh() { return (this.speed * 0.18).toFixed(0); } // arbitrary px/s -> km/h scale for display
+
+  /* Main physics step */
+  update(dt) {
+    if (this.crashed) {
+      // simple rag-doll-ish settle after crash: just keep falling/rotating a bit then stop
+      this.vy += this.gravity * dt * 0.5;
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      this.angularVel *= 0.9;
+      this.angle += this.angularVel * dt;
+      this.vx *= 0.95;
+      return;
+    }
+
+    const effectiveThrottle = this.fuelEmpty ? 0 : this.throttle;
+
+    // --- horizontal force from engine/brake, applied along chassis facing ---
+    let forceX = 0;
+    if (effectiveThrottle > 0) {
+      forceX = this.enginePower * effectiveThrottle;
+    } else if (effectiveThrottle < 0) {
+      // if moving forward, this acts as brake (stronger); if stopped/reverse, acts as reverse
+      forceX = this.brakePower * effectiveThrottle;
+    }
+
+    this.vx += (forceX / 60) * dt * 60; // mass normalized to 1, scaled for feel
+    this.vy += this.gravity * dt;
+
+    // drag & rolling resistance
+    this.vx *= this.airDrag;
+    this.vy *= 0.999;
+    this.vx = Utils.clamp(this.vx, -this.maxSpeed, this.maxSpeed);
+
+    // integrate position
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+
+    // --- suspension & ground contact per wheel ---
+    let groundedCount = 0;
+    let avgGroundAngle = 0;
+    let totalPenetration = 0;
+
+    const cosA = Math.cos(this.angle);
+    const sinA = Math.sin(this.angle);
+
+    for (const wheel of this.wheels) {
+      // wheel anchor point in world space (rotates with chassis)
+      const anchorX = this.x + wheel.localX * cosA;
+      const anchorY = this.y + wheel.localX * sinA;
+      wheel.worldX = anchorX;
+
+      const groundY = this.terrain.heightAt(anchorX);
+      const wheelBottomY = anchorY + wheel.restLength + wheel.suspension;
+
+      const penetration = wheelBottomY + wheel.radius - groundY;
+
+      if (penetration > 0) {
+        wheel.grounded = true;
+        groundedCount++;
+        totalPenetration += penetration;
+        // push suspension up to resolve penetration (spring will smooth this)
+        const targetCompress = wheel.suspension - penetration;
+        wheel.updateSuspension(Utils.clamp(targetCompress, -8, wheel.maxCompress), dt);
+        avgGroundAngle += this.terrain.angleAt(anchorX);
+      } else {
+        wheel.grounded = false;
+        wheel.updateSuspension(wheel.maxCompress * 0.3, dt); // relax outward in air
+      }
+      wheel.worldY = anchorY + wheel.restLength + wheel.suspension;
+      // spin wheel based on horizontal speed (visual only)
+      wheel.spin((this.vx / wheel.radius) * dt);
+    }
+
+    if (groundedCount > 0) {
+      this.airborneTime = 0;
+      avgGroundAngle /= groundedCount;
+
+      // resolve vertical penetration: nudge chassis up out of ground
+      const avgPenetration = totalPenetration / groundedCount;
+      if (avgPenetration > 0) {
+        this.y -= avgPenetration * 0.5;
+        if (this.vy > 0) this.vy *= 0.3; // absorb impact
+      }
+
+      // align chassis angle toward ground slope (spring-like rotation)
+      let targetAngle = avgGroundAngle;
+      // when only one wheel grounded, blend less aggressively (more dynamic tilt)
+      const angleBlend = groundedCount === 2 ? 10 : 5;
+      let angleDiff = targetAngle - this.angle;
+      // normalize angle diff to [-PI, PI]
+      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+      this.angularVel += angleDiff * angleBlend * dt * 10;
+      this.angularVel *= 0.8;
+    } else {
+      this.airborneTime += dt;
+      // slight forward-rotation torque in air for realism when accelerating
+      this.angularVel += effectiveThrottle * 0.4 * dt;
+      this.angularVel *= 0.995;
+    }
+
+    this.angle += this.angularVel * dt;
+    // keep angle in [-PI, PI] for stable math
+    while (this.angle > Math.PI) this.angle -= Math.PI * 2;
+    while (this.angle < -Math.PI) this.angle += Math.PI * 2;
+
+    this.checkCrash(groundedCount);
+  }
+
+  /* Crash conditions:
+     - driver's head world-Y goes below (i.e. touches) the ground
+     - chassis angle exceeds a hard-flip threshold while grounded/landing */
+  checkCrash(groundedCount) {
+    const cosA = Math.cos(this.angle);
+    const sinA = Math.sin(this.angle);
+    const headX = this.x + this.driverHeadOffset.x * cosA - this.driverHeadOffset.y * sinA;
+    const headY = this.y + this.driverHeadOffset.x * sinA + this.driverHeadOffset.y * cosA;
+    const groundUnderHead = this.terrain.heightAt(headX);
+
+    if (headY >= groundUnderHead - 2) {
+      this.triggerCrash('Your driver hit the ground!');
+      return;
+    }
+
+    // hard flip: chassis rotated past ~115 degrees from upright while close to ground
+    const flipDeg = Math.abs(this.angle) * (180 / Math.PI);
+    const groundNear = this.terrain.heightAt(this.x) - this.y < 90;
+    if (flipDeg > 115 && groundNear) {
+      this.triggerCrash('Vehicle flipped over!');
+    }
+  }
+
+  triggerCrash(reason) {
+    if (this.crashed) return;
+    this.crashed = true;
+    this.crashReason = reason;
+    this.angularVel = (Math.random() - 0.5) * 4;
+  }
+
+  reset(terrain) {
+    this.terrain = terrain;
+    this.x = 300;
+    this.y = this.terrain.heightAt(this.x) - 60;
+    this.angle = 0;
+    this.angularVel = 0;
+    this.vx = 0;
+    this.vy = 0;
+    this.throttle = 0;
+    this.crashed = false;
+    this.crashReason = '';
+    this.airborneTime = 0;
+    this.fuelEmpty = false;
+    this.wheels.forEach(w => { w.suspension = 0; w.suspensionVel = 0; w.angle = 0; });
+  }
+}
+
+/* ---------------------------------------------------------------
+   6. COLLECTIBLE ENTITIES — Coin & FuelCan
+   --------------------------------------------------------------- */
+class Coin {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.radius = 12;
+    this.collected = false;
+    this.bobPhase = Utils.rand(0, Math.PI * 2);
+    this.spin = 0;
+  }
+  update(dt) {
+    this.bobPhase += dt * 3;
+    this.spin += dt * 4;
+  }
+  get renderY() { return this.y + Math.sin(this.bobPhase) * 5; }
+
+  checkCollect(vehicle) {
+    if (this.collected) return false;
+    const d = Utils.dist(this.x, this.renderY, vehicle.x, vehicle.y);
+    if (d < this.radius + 34) {
+      this.collected = true;
+      return true;
+    }
+    return false;
+  }
+}
+
+class FuelCan {
+  constructor(x, y) {
+    this.x = x;
+    this.y = y;
+    this.width = 22;
+    this.height = 28;
+    this.collected = false;
+    this.bobPhase = Utils.rand(0, Math.PI * 2);
+  }
+  update(dt) { this.bobPhase += dt * 2.2; }
+  get renderY() { return this.y + Math.sin(this.bobPhase) * 4; }
+
+  checkCollect(vehicle) {
+    if (this.collected) return false;
+    const d = Utils.dist(this.x, this.renderY, vehicle.x, vehicle.y);
+    if (d < 40) {
+      this.collected = true;
+      return true;
+    }
+    return false;
+  }
+}
+
+/* ---------------------------------------------------------------
+   7. CAMERA — smoothly follows the vehicle and converts world
+      coordinates to screen coordinates.
+   --------------------------------------------------------------- */
+class Camera {
+  constructor(canvasWidth, canvasHeight) {
+    this.x = 0;
+    this.y = 0;
+    this.width = canvasWidth;
+    this.height = canvasHeight;
+    this.targetOffsetX = canvasWidth * 0.32; // keep player slightly left of center
+    this.shake = 0;
+  }
+
+  resize(w, h) {
+    this.width = w;
+    this.height = h;
+    this.targetOffsetX = w * 0.32;
+  }
+
+  follow(vehicle, dt) {
+    const targetX = vehicle.x - this.targetOffsetX;
+    const targetY = vehicle.y - this.height * 0.52;
+    // smooth lerp follow
+    this.x = Utils.lerp(this.x, targetX, Math.min(1, dt * 4));
+    this.y = Utils.lerp(this.y, targetY, Math.min(1, dt * 3));
+    if (this.shake > 0) {
+      this.shake = Math.max(0, this.shake - dt * 18);
+    }
+  }
+
+  // world -> screen transform helper
+  worldToScreen(wx, wy) {
+    let sx = wx - this.x;
+    let sy = wy - this.y;
+    if (this.shake > 0) {
+      sx += (Math.random() - 0.5) * this.shake;
+      sy += (Math.random() - 0.5) * this.shake;
+    }
+    return { x: sx, y: sy };
+  }
+
+  addShake(amount) {
+    this.shake = Math.min(20, this.shake + amount);
+  }
+}
+
+/* ---------------------------------------------------------------
+   8. BACKGROUND DECOR — parallax sky, distant mountains, and trees
+      scattered behind the terrain for visual depth.
+   --------------------------------------------------------------- */
+class Background {
+  constructor(terrain) {
+    this.terrain = terrain;
+    // mountain layers: each is a list of peaks (deterministic via noise)
+    this.mountainNoiseFar = new SmoothNoise(55);
+    this.mountainNoiseNear = new SmoothNoise(909);
+    this.treeNoise = new SmoothNoise(4242);
+    this.trees = [];          // {x, scale, type}
+    this.treesGeneratedUntil = 0;
+    this.clouds = [];
+    for (let i = 0; i < 8; i++) {
+      this.clouds.push({
+        x: Utils.rand(0, 4000),
+        y: Utils.rand(40, 180),
+        scale: Utils.rand(0.6, 1.4),
+        speed: Utils.rand(4, 10)
+      });
+    }
+  }
+
+  /* Generate background trees lazily as the world scrolls, placed
+     behind the terrain silhouette for a forested-hills look. */
+  generateTreesUpTo(targetX) {
+    if (targetX <= this.treesGeneratedUntil) return;
+    let x = Math.max(0, this.treesGeneratedUntil);
+    const spacing = 70;
+    while (x < targetX) {
+      const n = this.treeNoise.noise(x * 0.05);
+      if (n > -0.15) { // sparse, clustered placement
+        this.trees.push({
+          x: x + Utils.rand(-20, 20),
+          scale: Utils.rand(0.7, 1.3),
+          dark: Utils.rand(0, 1) > 0.5
+        });
+      }
+      x += spacing;
+    }
+    this.treesGeneratedUntil = targetX;
+    // prune old trees
+    this.trees = this.trees.filter(t => t.x > targetX - 6000);
+  }
+
+  update(dt, camLeftWorldX) {
+    this.generateTreesUpTo(camLeftWorldX + 2200);
+    this.clouds.forEach(c => { c.x += c.speed * dt; });
+  }
+}
+
+/* ---------------------------------------------------------------
+   9. GAME — orchestrates the main loop, input handling, entity
+      spawning, collision/scoring, rendering, and UI updates.
+   --------------------------------------------------------------- */
+class Game {
+  constructor() {
+    this.canvas = document.getElementById('gameCanvas');
+    this.ctx = this.canvas.getContext('2d');
+    this.audio = new AudioEngine();
+
+    this.state = 'start'; // 'start' | 'playing' | 'paused' | 'gameover'
+    this.lastTime = 0;
+    this.accumulatedDist = 0;
+
+    this.fuel = 100;          // percent
+    this.fuelDrainRate = 3.2; // percent per second while driving (scaled by throttle)
+    this.coins = 0;
+    this.distance = 0;        // meters traveled (for display)
+    this.startX = 300;
+
+    this.coinList = [];
+    this.fuelList = [];
+    this.spawnedUntil = 0;
+
+    this.keys = { left: false, right: false };
+
+    this.highScore = parseInt(localStorage.getItem('hillClimbHighScore') || '0', 10);
+
+    this.resizeCanvas();
+    window.addEventListener('resize', () => this.resizeCanvas());
+
+    this.initWorld();
+    this.bindUI();
+    this.bindInput();
+
+    // kick off render loop immediately so start screen background looks alive
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  /* ---- Setup / Reset ---- */
+  initWorld() {
+    const seed = Math.floor(Math.random() * 100000);
+    this.terrain = new Terrain(seed);
+    this.vehicle = new Vehicle(this.terrain);
+    this.camera = new Camera(this.canvas.width, this.canvas.height);
+    this.background = new Background(this.terrain);
+
+    this.fuel = 100;
+    this.coins = 0;
+    this.distance = 0;
+    this.startX = this.vehicle.x;
+    this.coinList = [];
+    this.fuelList = [];
+    this.spawnedUntil = this.vehicle.x;
+    this.spawnEntities(this.vehicle.x + 3000);
+  }
+
+  resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.canvas.width = w * dpr;
+    this.canvas.height = h * dpr;
+    this.canvas.style.width = w + 'px';
+    this.canvas.style.height = h + 'px';
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.cssWidth = w;
+    this.cssHeight = h;
+    if (this.camera) this.camera.resize(w, h);
+  }
+
+  /* ---- Procedural spawning of coins & fuel cans ahead of the player ---- */
+  spawnEntities(targetX) {
+    if (targetX <= this.spawnedUntil) return;
+    let x = this.spawnedUntil;
+    const coinSpacing = 140;
+    let sinceLastFuel = 0;
+
+    while (x < targetX) {
+      x += Utils.rand(coinSpacing * 0.6, coinSpacing * 1.4);
+      this.terrain.generateUpTo(x + 50);
+      const groundY = this.terrain.heightAt(x);
+      const bridge = this.terrain.isBridgeAt(x);
+
+      // coins: scatter in small arcs above the ground/bridge
+      if (Math.random() < 0.65) {
+        const arcCount = Utils.randInt(1, 4);
+        for (let i = 0; i < arcCount; i++) {
+          const cx = x + i * 26;
+          const baseY = bridge ? bridge.y : this.terrain.heightAt(cx);
+          const arcHeight = 40 + Math.sin((i / Math.max(1, arcCount - 1)) * Math.PI) * 30;
+          this.coinList.push(new Coin(cx, baseY - 50 - arcHeight * 0.4));
+        }
+      }
+
+      sinceLastFuel += coinSpacing;
+      if (sinceLastFuel > Utils.rand(1400, 2200)) {
+        const fy = bridge ? bridge.y : groundY;
+        this.fuelList.push(new FuelCan(x, fy - 34));
+        sinceLastFuel = 0;
+      }
+    }
+    this.spawnedUntil = targetX;
+
+    // prune far-behind entities to bound memory
+    const cutoff = this.vehicle.x - 4000;
+    this.coinList = this.coinList.filter(c => c.x > cutoff && !c.collected);
+    this.fuelList = this.fuelList.filter(f => f.x > cutoff && !f.collected);
+  }
+
+  /* ---- UI button bindings ---- */
+  bindUI() {
+    const $ = (id) => document.getElementById(id);
+
+    $('startBtn').addEventListener('click', () => {
+      this.audio.ensureContext();
+      this.audio.playClick();
+      this.startGame();
+    });
+
+    $('restartBtn').addEventListener('click', () => {
+      this.audio.playClick();
+      this.startGame();
+    });
+
+    $('restartFromPauseBtn').addEventListener('click', () => {
+      this.audio.playClick();
+      this.startGame();
+    });
+
+    $('resumeBtn').addEventListener('click', () => {
+      this.audio.playClick();
+      this.togglePause(false);
+    });
+
+    $('pauseBtn').addEventListener('click', () => {
+      this.audio.playClick();
+      if (this.state === 'playing') this.togglePause(true);
+      else if (this.state === 'paused') this.togglePause(false);
+    });
+
+    $('muteBtn').addEventListener('click', () => {
+      this.audio.setMuted(!this.audio.muted);
+      $('muteBtn').textContent = this.audio.muted ? '🔇' : '🔊';
+    });
+  }
+
+  startGame() {
+    this.initWorld();
+    this.state = 'playing';
+    this.audio.startEngine();
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('pauseScreen').classList.add('hidden');
+    document.getElementById('gameOverScreen').classList.add('hidden');
+  }
+
+  togglePause(pause) {
+    if (pause) {
+      this.state = 'paused';
+      document.getElementById('pauseScreen').classList.remove('hidden');
+      document.getElementById('pauseBtn').textContent = '▶';
+    } else {
+      this.state = 'playing';
+      document.getElementById('pauseScreen').classList.add('hidden');
+      document.getElementById('pauseBtn').textContent = '⏸';
+    }
+  }
+
+  /* ---- Input: keyboard + on-screen touch buttons ---- */
+  bindInput() {
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowRight') { this.keys.right = true; e.preventDefault(); }
+      if (e.code === 'ArrowLeft') { this.keys.left = true; e.preventDefault(); }
+      if (e.code === 'Space' && this.state === 'playing') { this.togglePause(true); }
+      if (e.code === 'Escape' && this.state === 'paused') { this.togglePause(false); }
+      // allow starting/restarting with Enter for keyboard users
+      if (e.code === 'Enter') {
+        if (this.state === 'start' || this.state === 'gameover') this.startGame();
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowRight') this.keys.right = false;
+      if (e.code === 'ArrowLeft') this.keys.left = false;
+    });
+
+    const touchLeft = document.getElementById('touchLeft');
+    const touchRight = document.getElementById('touchRight');
+
+    const bindTouchBtn = (el, keyName) => {
+      const start = (e) => { e.preventDefault(); this.keys[keyName] = true; el.classList.add('pressed'); this.audio.ensureContext(); };
+      const end = (e) => { e.preventDefault(); this.keys[keyName] = false; el.classList.remove('pressed'); };
+      el.addEventListener('touchstart', start, { passive: false });
+      el.addEventListener('touchend', end, { passive: false });
+      el.addEventListener('touchcancel', end, { passive: false });
+      el.addEventListener('mousedown', start);
+      el.addEventListener('mouseup', end);
+      el.addEventListener('mouseleave', end);
+    };
+    bindTouchBtn(touchRight, 'right');
+    bindTouchBtn(touchLeft, 'left');
+  }
+
+  /* ---- Per-frame game logic update (only runs while 'playing') ---- */
+  update(dt) {
+    // translate input into vehicle throttle
+    let throttle = 0;
+    if (this.keys.right) throttle = 1;
+    else if (this.keys.left) throttle = -1;
+    this.vehicle.setThrottle(throttle);
+
+    this.vehicle.update(dt);
+
+    // camera & background follow
+    this.camera.follow(this.vehicle, dt);
+    this.background.update(dt, this.camera.x);
+
+    // keep world generation/spawning ahead of camera
+    this.terrain.generateUpTo(this.camera.x + this.cssWidth + 1500);
+    this.spawnEntities(this.vehicle.x + 2500);
+
+    // --- fuel drain ---
+    if (!this.vehicle.crashed) {
+      const movingDrain = Math.abs(this.vehicle.throttle) * this.fuelDrainRate;
+      const idleDrain = 0.35; // engine idle consumption
+      this.fuel -= (movingDrain + idleDrain) * dt;
+      this.fuel = Utils.clamp(this.fuel, 0, 100);
+      if (this.fuel <= 0) {
+        this.fuel = 0;
+        this.vehicle.fuelEmpty = true;
+      }
+    }
+
+    // --- distance traveled (meters), only counts forward progress ---
+    const traveledPx = Math.max(0, this.vehicle.x - this.startX);
+    this.distance = Math.round(traveledPx / 12); // px-to-meter scale factor
+
+    // --- coin & fuel collisions ---
+    for (const coin of this.coinList) {
+      coin.update(dt);
+      if (!this.vehicle.crashed && coin.checkCollect(this.vehicle)) {
+        this.coins++;
+        this.audio.playCoin();
+      }
+    }
+    for (const can of this.fuelList) {
+      can.update(dt);
+      if (!this.vehicle.crashed && can.checkCollect(this.vehicle)) {
+        this.fuel = Utils.clamp(this.fuel + 45, 0, 100);
+        this.vehicle.fuelEmpty = false;
+        this.audio.playFuel();
+      }
+    }
+
+    // engine audio responds to throttle & speed
+    const speedRatio = Utils.clamp(this.vehicle.speed / this.vehicle.maxSpeed, 0, 1);
+    this.audio.updateEngine(Math.abs(this.vehicle.throttle), speedRatio);
+
+    // --- crash / out-of-fuel-stranded check ---
+    if (this.vehicle.crashed && this.state === 'playing') {
+      this.handleCrash();
+    }
+
+    this.updateHUD();
+  }
+
+  handleCrash() {
+    this.audio.playCrash();
+    this.audio.stopEngine();
+    this.camera.addShake(16);
+    this.state = 'gameover';
+
+    // compute score: distance (m) + coins * 5
+    const score = this.distance + this.coins * 5;
+    const isNewHigh = score > this.highScore;
+    if (isNewHigh) {
+      this.highScore = score;
+      localStorage.setItem('hillClimbHighScore', String(this.highScore));
+    }
+
+    document.getElementById('finalDistance').textContent = `${this.distance} m`;
+    document.getElementById('finalCoins').textContent = this.coins;
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('finalHigh').textContent = this.highScore;
+    document.getElementById('newHighTag').classList.toggle('hidden', !isNewHigh);
+
+    setTimeout(() => {
+      document.getElementById('gameOverScreen').classList.remove('hidden');
+    }, 500);
+  }
+
+  /* ---- HUD text/bar updates ---- */
+  updateHUD() {
+    document.getElementById('fuelBar').style.width = this.fuel + '%';
+    const fuelBarEl = document.getElementById('fuelBar');
+    fuelBarEl.classList.toggle('low', this.fuel < 25);
+    document.getElementById('coinCount').textContent = this.coins;
+    document.getElementById('distanceVal').textContent = this.distance;
+    document.getElementById('speedVal').textContent = Math.abs(this.vehicle.speedKmh);
+  }
+
+  /* =================================================================
+     RENDERING
+     ================================================================= */
+  render() {
+    const ctx = this.ctx;
+    const w = this.cssWidth, h = this.cssHeight;
+    ctx.clearRect(0, 0, w, h);
+
+    this.drawSky(ctx, w, h);
+    this.drawClouds(ctx, w, h);
+    this.drawMountains(ctx, w, h);
+    this.drawBackgroundTrees(ctx, w, h);
+    this.drawBridgesStructure(ctx, w, h); // pillars behind terrain line
+    this.drawTerrain(ctx, w, h);
+    this.drawForegroundTrees(ctx, w, h);
+    this.drawFuelCans(ctx);
+    this.drawCoins(ctx);
+    this.drawVehicle(ctx);
+
+    if (this.vehicle.crashed) {
+      this.drawCrashFlash(ctx, w, h);
+    }
+  }
+
+  drawSky(ctx, w, h) {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, '#6fb8e8');
+    grad.addColorStop(0.6, '#aee0f0');
+    grad.addColorStop(1, '#dff4f0');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // sun
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 250, 210, 0.9)';
+    ctx.shadowColor = 'rgba(255,240,150,0.8)';
+    ctx.shadowBlur = 40;
+    ctx.beginPath();
+    ctx.arc(w * 0.82, h * 0.18, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawClouds(ctx, w, h) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (const c of this.background.clouds) {
+      // parallax: clouds move slower than world scroll
+      const screenX = (c.x - this.camera.x * 0.15) % (w + 600) - 300;
+      this.drawCloudShape(ctx, screenX, c.y, c.scale);
+    }
+    ctx.restore();
+  }
+
+  drawCloudShape(ctx, x, y, s) {
+    ctx.beginPath();
+    ctx.arc(x, y, 22 * s, 0, Math.PI * 2);
+    ctx.arc(x + 26 * s, y - 10 * s, 28 * s, 0, Math.PI * 2);
+    ctx.arc(x + 54 * s, y, 22 * s, 0, Math.PI * 2);
+    ctx.arc(x + 26 * s, y + 8 * s, 26 * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /* Distant + mid mountain ranges using noise for varied silhouettes,
+     scrolling at different parallax speeds for depth. */
+  drawMountains(ctx, w, h) {
+    this.drawMountainLayer(ctx, w, h, this.background.mountainNoiseFar, 0.06, h * 0.42, 130, '#8fa9c7', 0.10);
+    this.drawMountainLayer(ctx, w, h, this.background.mountainNoiseNear, 0.10, h * 0.5, 170, '#6f8fb8', 0.22);
+  }
+
+  drawMountainLayer(ctx, w, h, noise, parallax, baseY, amp, color, freqScale) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    const camWorldX = this.camera.x * parallax;
+    const step = 40;
+    for (let sx = -40; sx <= w + 40; sx += step) {
+      const worldSampleX = camWorldX + sx;
+      const n = noise.noise(worldSampleX * 0.004);
+      const y = baseY - n * amp - Math.abs(noise.noise(worldSampleX * 0.012)) * amp * 0.4;
+      ctx.lineTo(sx, y);
+    }
+    ctx.lineTo(w + 40, h);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  /* Background trees (parallax, drawn behind/around terrain for forest feel) */
+  drawBackgroundTrees(ctx, w, h) {
+    const parallax = 0.75;
+    for (const t of this.background.trees) {
+      const sx = t.x - this.camera.x * parallax;
+      if (sx < -60 || sx > w + 60) continue;
+      const groundWorldY = this.terrain.heightAt(t.x);
+      const sy = groundWorldY - this.camera.y;
+      this.drawPineTree(ctx, sx, sy, t.scale * 0.85, t.dark ? '#2f6b3a' : '#3f8f4f', true);
+    }
+  }
+
+  drawForegroundTrees(ctx, w, h) {
+    // larger, closer trees rendered at full world position (no parallax)
+    // for a sparse layer of trees right behind the playable terrain edge
+    for (const t of this.background.trees) {
+      const useAsForeground = Math.abs(Math.floor(t.x / 70) % 5) === 0;
+      if (!useAsForeground) continue;
+      const sx = t.x - this.camera.x;
+      if (sx < -60 || sx > w + 60) continue;
+      const groundWorldY = this.terrain.heightAt(t.x);
+      const sy = groundWorldY - this.camera.y;
+      // only draw if behind/near the visible ground line (avoid floating over bridges oddly)
+      this.drawPineTree(ctx, sx, sy, t.scale * 1.1, t.dark ? '#245031' : '#2f6b3a', true);
+    }
+  }
+
+
+  drawPineTree(ctx, x, groundY, scale, color, shadow) {
+    ctx.save();
+    ctx.translate(x, groundY);
+    ctx.scale(scale, scale);
+    // trunk
+    ctx.fillStyle = '#6b4423';
+    ctx.fillRect(-3, -18, 6, 18);
+    // foliage (3 stacked triangles)
+    ctx.fillStyle = color;
+    for (let i = 0; i < 3; i++) {
+      const yOff = -18 - i * 16;
+      const width = 26 - i * 5;
+      ctx.beginPath();
+      ctx.moveTo(0, yOff - 24);
+      ctx.lineTo(-width / 2, yOff);
+      ctx.lineTo(width / 2, yOff);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* Bridge support pillars rendered before the terrain line so the
+     terrain edge + planks sit visually on top of them. */
+  drawBridgesStructure(ctx, w, h) {
+    for (const bridge of this.terrain.bridges) {
+      const sx1 = bridge.startX - this.camera.x;
+      const sx2 = bridge.endX - this.camera.x;
+      if (sx2 < -50 || sx1 > w + 50) continue;
+      const sy = bridge.y - this.camera.y;
+
+      // wooden pillars at intervals under the bridge, reaching down to the dip
+      ctx.fillStyle = '#7a5230';
+      const pillarSpacing = 60;
+      for (let px = bridge.startX + 20; px < bridge.endX - 10; px += pillarSpacing) {
+        const psx = px - this.camera.x;
+        if (psx < -30 || psx > w + 30) continue;
+        const groundBelow = this.terrain.rawHeightAt(px) - this.camera.y;
+        ctx.fillRect(psx - 5, sy + 6, 10, Math.max(0, groundBelow - sy - 6));
+        // small cross brace
+        ctx.fillRect(psx - 12, sy + 14, 24, 5);
+      }
+    }
+  }
+
+  /* Main terrain silhouette: grass top + dirt body, with wooden plank
+     bridges rendered as a distinct flat strip with railings. */
+  drawTerrain(ctx, w, h) {
+    const points = this.terrain.points;
+    if (points.length < 2) return;
+
+    ctx.beginPath();
+    let started = false;
+    let firstX = 0;
+    for (const p of points) {
+      const sx = p.x - this.camera.x;
+      if (sx < -60 || sx > w + 60) continue;
+      const sy = p.y - this.camera.y;
+      if (!started) { ctx.moveTo(sx, sy); firstX = sx; started = true; }
+      else ctx.lineTo(sx, sy);
+    }
+    if (!started) return;
+    ctx.lineTo(w + 60, h + 50);
+    ctx.lineTo(firstX, h + 50);
+    ctx.closePath();
+
+    const dirtGrad = ctx.createLinearGradient(0, h * 0.45, 0, h);
+    dirtGrad.addColorStop(0, '#8b5a2b');
+    dirtGrad.addColorStop(1, '#5c3a1a');
+    ctx.fillStyle = dirtGrad;
+    ctx.fill();
+
+    // grass strip on top of terrain line
+    ctx.beginPath();
+    started = false;
+    for (const p of points) {
+      const sx = p.x - this.camera.x;
+      if (sx < -60 || sx > w + 60) continue;
+      const sy = p.y - this.camera.y;
+      if (!started) { ctx.moveTo(sx, sy); started = true; } else ctx.lineTo(sx, sy);
+    }
+    ctx.strokeStyle = '#5fae3c';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // wooden planks across bridge spans
+    for (const bridge of this.terrain.bridges) {
+      const sx1 = bridge.startX - this.camera.x;
+      const sx2 = bridge.endX - this.camera.x;
+      if (sx2 < -50 || sx1 > w + 50) continue;
+      const sy = bridge.y - this.camera.y;
+
+      ctx.fillStyle = '#a9763f';
+      ctx.fillRect(sx1, sy - 5, sx2 - sx1, 10);
+      ctx.strokeStyle = '#7a5230';
+      ctx.lineWidth = 1;
+      const plankW = 14;
+      for (let px = sx1; px < sx2; px += plankW) {
+        ctx.strokeRect(px, sy - 5, plankW, 10);
+      }
+      // rope railings
+      ctx.strokeStyle = '#5c3a1a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx1, sy - 5);
+      ctx.lineTo(sx1, sy - 24);
+      ctx.lineTo(sx2, sy - 24);
+      ctx.lineTo(sx2, sy - 5);
+      ctx.stroke();
+      // posts
+      ctx.fillStyle = '#5c3a1a';
+      ctx.fillRect(sx1 - 2, sy - 26, 5, 24);
+      ctx.fillRect(sx2 - 2, sy - 26, 5, 24);
+    }
+  }
+
+  drawFuelCans(ctx) {
+    for (const can of this.fuelList) {
+      if (can.collected) continue;
+      const sx = can.x - this.camera.x;
+      const sy = can.renderY - this.camera.y;
+      if (sx < -40 || sx > this.cssWidth + 40) continue;
+
+      ctx.save();
+      ctx.translate(sx, sy);
+      // body
+      ctx.fillStyle = '#e63946';
+      ctx.fillRect(-11, -14, 22, 28);
+      ctx.fillStyle = '#b32330';
+      ctx.fillRect(-11, -14, 22, 6);
+      // cap
+      ctx.fillStyle = '#333';
+      ctx.fillRect(-5, -20, 10, 7);
+      // handle
+      ctx.strokeStyle = '#7a1722';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -16, 7, Math.PI, 0);
+      ctx.stroke();
+      // fuel droplet icon
+      ctx.fillStyle = '#ffd54a';
+      ctx.beginPath();
+      ctx.moveTo(0, -5);
+      ctx.quadraticCurveTo(5, 3, 0, 7);
+      ctx.quadraticCurveTo(-5, 3, 0, -5);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  drawCoins(ctx) {
+    for (const coin of this.coinList) {
+      if (coin.collected) continue;
+      const sx = coin.x - this.camera.x;
+      const sy = coin.renderY - this.camera.y;
+      if (sx < -30 || sx > this.cssWidth + 30) continue;
+
+      const squash = Math.abs(Math.cos(coin.spin));
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(Math.max(0.15, squash), 1);
+      const grad = ctx.createRadialGradient(-3, -3, 2, 0, 0, 12);
+      grad.addColorStop(0, '#fff6c9');
+      grad.addColorStop(0.5, '#ffd54a');
+      grad.addColorStop(1, '#e8a400');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#c97f00';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* Vehicle: chassis body + two independently-suspended rotating
+     wheels + driver figure. Wheel spokes give visible rotation. */
+  drawVehicle(ctx) {
+    const v = this.vehicle;
+    const sx = v.x - this.camera.x;
+    const sy = v.y - this.camera.y;
+
+    // --- wheels (drawn first, behind chassis) ---
+    for (const wheel of v.wheels) {
+      const wsx = wheel.worldX - this.camera.x;
+      const wsy = wheel.worldY - this.camera.y;
+      this.drawWheel(ctx, wsx, wsy, wheel.radius, wheel.angle);
+      // suspension strut line from chassis anchor to wheel center
+      const cosA = Math.cos(v.angle), sinA = Math.sin(v.angle);
+      const anchorSx = (v.x + wheel.localX * cosA) - this.camera.x;
+      const anchorSy = (v.y + wheel.localX * sinA) - this.camera.y;
+      ctx.strokeStyle = '#444';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(anchorSx, anchorSy);
+      ctx.lineTo(wsx, wsy);
+      ctx.stroke();
+    }
+
+    // --- chassis body ---
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(v.angle);
+
+    // shadow under chassis
+    ctx.fillStyle = 'rgba(0,0,0,0.15)';
+    ctx.beginPath();
+    ctx.ellipse(0, v.height * 0.9, v.width * 0.55, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // body main shape (rounded car silhouette)
+    const bodyGrad = ctx.createLinearGradient(0, -v.height, 0, v.height);
+    bodyGrad.addColorStop(0, '#ff5c4d');
+    bodyGrad.addColorStop(1, '#d6362a');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.moveTo(-v.width / 2, 6);
+    ctx.lineTo(-v.width / 2 + 8, -10);
+    ctx.lineTo(-v.width / 2 + 24, -24);
+    ctx.lineTo(v.width / 2 - 26, -24);
+    ctx.lineTo(v.width / 2 - 6, -8);
+    ctx.lineTo(v.width / 2, 6);
+    ctx.lineTo(v.width / 2, 16);
+    ctx.lineTo(-v.width / 2, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#9c241b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // cabin window
+    ctx.fillStyle = '#bdeaff';
+    ctx.beginPath();
+    ctx.moveTo(-v.width / 2 + 14, -10);
+    ctx.lineTo(-v.width / 2 + 26, -21);
+    ctx.lineTo(v.width / 2 - 28, -21);
+    ctx.lineTo(v.width / 2 - 12, -9);
+    ctx.closePath();
+    ctx.fill();
+
+    // driver (simple circle head + body) — also used for head-crash hit test
+    ctx.fillStyle = '#ffd2a6';
+    ctx.beginPath();
+    ctx.arc(v.driverHeadOffset.x, v.driverHeadOffset.y, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2b3a67';
+    ctx.fillRect(v.driverHeadOffset.x - 7, v.driverHeadOffset.y + 6, 14, 14);
+    // helmet/cap accent
+    ctx.fillStyle = '#1d2747';
+    ctx.beginPath();
+    ctx.arc(v.driverHeadOffset.x, v.driverHeadOffset.y - 2, 9, Math.PI, 0);
+    ctx.fill();
+
+    // headlight
+    ctx.fillStyle = '#fff3b0';
+    ctx.beginPath();
+    ctx.arc(v.width / 2 - 4, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  drawWheel(ctx, x, y, r, angle) {
+    ctx.save();
+    ctx.translate(x, y);
+    // tire
+    ctx.fillStyle = '#222';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    // rim
+    ctx.rotate(angle);
+    ctx.fillStyle = '#ccc';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+    // spokes (rotate with wheel for visible spin)
+    ctx.strokeStyle = '#888';
+    ctx.lineWidth = 2.5;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5);
+      ctx.stroke();
+    }
+    // hub
+    ctx.fillStyle = '#555';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawCrashFlash(ctx, w, h) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 80, 60, 0.18)';
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
+  /* =================================================================
+     MAIN LOOP — fixed-ish timestep via requestAnimationFrame, capped
+     delta to avoid physics explosions on tab-switch lag spikes.
+     ================================================================= */
+  loop(timestamp) {
+    if (!this.lastTime) this.lastTime = timestamp;
+    let dt = (timestamp - this.lastTime) / 1000;
+    dt = Math.min(dt, 1 / 30); // clamp to avoid huge steps after a stall
+    this.lastTime = timestamp;
+
+    if (this.state === 'playing') {
+      this.update(dt);
+    } else if (this.state === 'start') {
+      // idle camera drift / let background animate subtly for visual interest
+      this.background.update(dt, this.camera.x);
+    }
+
+    this.render();
+    requestAnimationFrame((t) => this.loop(t));
+  }
+}
+
+/* ---------------------------------------------------------------
+   BOOTSTRAP
+   --------------------------------------------------------------- */
+window.addEventListener('DOMContentLoaded', () => {
+  const game = new Game();
+  // expose for debugging in console if needed
+  window.__game = game;
+
+  // reflect saved high score subtly on start screen subtitle (optional touch)
+  const hs = localStorage.getItem('hillClimbHighScore');
+  if (hs && parseInt(hs, 10) > 0) {
+    const subtitle = document.querySelector('.game-subtitle');
+    subtitle.textContent += ` 🏆 Best: ${hs}`;
+  }
+});
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+</script>
+</body>
+</html>
